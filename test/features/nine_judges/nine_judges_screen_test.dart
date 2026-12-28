@@ -245,8 +245,8 @@ void main() {
     await tester.tap(find.byKey(const Key('action-specialVerdict')));
     await tester.pump();
     expect(find.byKey(const Key('judge-target-legend')), findsOneWidget);
-    expect(find.text('審議中：使用できる'), findsOneWidget);
-    expect(find.text('それ以外：使用できない'), findsOneWidget);
+    expect(find.text('JUDGE：審議中は使用できる'), findsOneWidget);
+    expect(find.text('JUDGE：それ以外は使用できない'), findsOneWidget);
   });
 
   testWidgets('JUDGEを初めて選択するとヒントバナーが表示される', (tester) async {
@@ -260,7 +260,28 @@ void main() {
     await tester.tap(find.byKey(const Key('action-specialVerdict')));
     await tester.pump();
     expect(find.byKey(const Key('judge-hint-banner')), findsOneWidget);
-    expect(find.textContaining('まずは「審議中」の人を選びましょう'), findsOneWidget);
+    expect(find.textContaining('JUDGEは「審議中」の人だけに使えます'), findsOneWidget);
+  });
+
+  testWidgets('JUDGEの選択を解除・切り替えるとヒントバナーが消える', (tester) async {
+    for (final leave in const [Key('cancel-action'), Key('action-life')]) {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: const NineJudgesGameScreen(
+            initialSettings: NineJudgesGameSettings(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('action-specialVerdict')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('judge-hint-banner')), findsOneWidget);
+      await tester.tap(find.byKey(leave));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('judge-hint-banner')), findsNothing);
+    }
   });
 
   testWidgets('JUDGEヒントバナーは既定回数まで表示すると出なくなる', (tester) async {
@@ -816,9 +837,8 @@ void main() {
         home: NineJudgesGameScreen(initialSettings: NineJudgesGameSettings()),
       ),
     );
-    String bonusPointText() => tester
-        .widget<Text>(find.byKey(const Key('bonus-next-label')))
-        .data!;
+    String bonusPointText() =>
+        tester.widget<Text>(find.byKey(const Key('bonus-next-label'))).data!;
     final bonusBefore = bonusPointText();
     final ownerBefore = tester
         .widget<Text>(find.byKey(const Key('turn-owner-label')))
@@ -958,5 +978,57 @@ void main() {
     expect(eyeIcon.width, lessThanOrEqualTo(28));
     expect(eyeIcon.height, lessThanOrEqualTo(28));
     expect(tester.takeException(), isNull);
+  });
+
+  Future<void> pumpHotseat(WidgetTester tester) => tester.pumpWidget(
+    const MaterialApp(
+      home: NineJudgesGameScreen(initialSettings: NineJudgesGameSettings()),
+    ),
+  );
+
+  Future<void> act(WidgetTester tester, String action, int slot) async {
+    await tester.tap(find.byKey(Key('action-$action')));
+    await tester.pump();
+    await tester.tap(find.byType(PersonCardWidget).at(slot));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> handoff(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('handoff-ready')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('通常のLIFEは確認なし、確定する重ねは確認してキャンセルできる', (tester) async {
+    await pumpHotseat(tester);
+    await act(tester, 'life', 0);
+    expect(find.byKey(const Key('verdict-confirm-dialog')), findsNothing);
+    await handoff(tester);
+    await act(tester, 'life', 0);
+    expect(find.byKey(const Key('verdict-confirm-dialog')), findsOneWidget);
+    expect(find.textContaining('生存確定'), findsOneWidget);
+    expect(find.textContaining('この確定で審判ボーナス'), findsOneWidget);
+    await tester.tap(find.text('キャンセル'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('confirmation-reveal')), findsNothing);
+    expect(find.textContaining('TURN 2'), findsOneWidget);
+    await tester.tap(find.byType(PersonCardWidget).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-verdict')));
+    await tester.pump();
+    expect(find.byKey(const Key('confirmation-reveal')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirmation-reveal')));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('SPECIALは確認ダイアログを出し、キャンセルすると消費しない', (tester) async {
+    await pumpHotseat(tester);
+    await act(tester, 'death', 0);
+    expect(find.textContaining('SPECIALは1回限定です。'), findsOneWidget);
+    expect(find.textContaining('対象: A1'), findsOneWidget);
+    await tester.tap(find.text('キャンセル'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('special-badge-death')), findsOneWidget);
+    expect(find.textContaining('TURN 1'), findsOneWidget);
+    expect(find.text('使用済み'), findsNothing);
   });
 }

@@ -339,13 +339,13 @@ class _JudgeTargetLegend extends StatelessWidget {
         _LegendChip(
           color: Color(0xFFFFD76A),
           icon: Icons.check_circle,
-          label: '審議中：使用できる',
+          label: 'JUDGE：審議中は使用できる',
         ),
         SizedBox(width: 10),
         _LegendChip(
           color: Color(0xFF8A8272),
           icon: Icons.block,
-          label: 'それ以外：使用できない',
+          label: 'JUDGE：それ以外は使用できない',
         ),
       ],
     ),
