@@ -1031,4 +1031,27 @@ void main() {
     expect(find.textContaining('TURN 1'), findsOneWidget);
     expect(find.text('使用済み'), findsNothing);
   });
+
+  testWidgets('CPU戦のCPUの番もパネルは人間側の残り回数・SPECIALを表示する', (tester) async {
+    final controller = NineJudgesController(
+      seed: 5,
+      settings: const NineJudgesGameSettings(
+        mode: GameMode.cpu,
+        factionSelection: FactionSelection.savior,
+        firstPlayerSelection: FirstPlayerSelection.cpu,
+      ),
+    );
+    controller.specialVerdictUsed[Faction.executor] = true;
+    controller.reverseActionUsed[Faction.executor] = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ActionPanel(controller: controller)),
+      ),
+    );
+    expect(controller.isCpuTurn, isTrue);
+    expect(find.byKey(const Key('cpu-turn-panel-label')), findsOneWidget);
+    expect(find.byKey(const Key('special-badge-death')), findsOneWidget);
+    expect(find.byKey(const Key('special-badge-life')), findsNothing);
+    expect(find.text('使用済み'), findsNothing);
+  });
 }
