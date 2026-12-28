@@ -284,7 +284,7 @@ def generate_video() -> None:
         ),
         video_slide(
             "実戦を始めよう",
-            ["CPU対戦でルールを確認", "チュートリアルは3〜5分", "perusonao.github.io/nine-verdicts/"],
+            ["CPU対戦でルールを確認", "チュートリアルは3〜5分", "nine.sonaogames.com"],
             accent=BLUE,
             screenshot=GAME_SHOT,
         ),
@@ -338,7 +338,7 @@ def generate_tutorial_video() -> None:
     slides.append(
         video_slide(
             "実戦を始めよう",
-            ["ホームの「チュートリアル」から", "いつでも操作を復習できます", "perusonao.github.io/nine-verdicts/"],
+            ["ホームの「チュートリアル」から", "いつでも操作を復習できます", "nine.sonaogames.com"],
             accent=BLUE,
             screenshot=GAME_SHOT,
         )

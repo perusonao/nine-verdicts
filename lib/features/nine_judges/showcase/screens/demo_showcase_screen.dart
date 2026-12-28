@@ -47,7 +47,7 @@ enum _Phase {
 /// decision function each turn.
 class DemoShowcaseScreen extends StatefulWidget {
   const DemoShowcaseScreen({
-    this.gameUrl = 'https://perusonao.github.io/nine-verdicts/',
+    this.gameUrl = 'https://nine.sonaogames.com/',
     this.onEvent,
     this.loop = true,
     super.key,

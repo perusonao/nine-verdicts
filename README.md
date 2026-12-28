@@ -99,7 +99,7 @@ Admin SDK秘密鍵、CIトークンはコミットしないでください。
   入力・専用PWAインストール導線(`web/admin/`配下の別ページ・別manifest)は実運用で
   うまく機能しなかったため廃止し、アプリ内操作のみに一本化しました。
 - ローカル確認・直接URLでの起動も引き続き可能です:
-  `https://perusonao.github.io/nine-verdicts/#/admin`
+  `https://nine.sonaogames.com/#/admin`
   (ローカル確認時は `flutter run -d chrome` 後にアドレスバーで `#/admin` を追加)
 - 認証方式: 通常プレイの匿名認証とは完全に分離された、Google Sign-In専用の
   Firebase Authインスタンス(`lib/features/nine_judges/admin/services/admin_firebase.dart`
@@ -115,8 +115,8 @@ Admin SDK秘密鍵、CIトークンはコミットしないでください。
 1. Firebase Consoleで対象プロジェクトを開きます。
 2. 左メニュー「Authentication」→「Sign-in method」タブで、
    「Google」プロバイダを有効にします。
-3. GitHub Pagesで公開している場合は、「Authentication」→「Settings」タブの
-   「承認済みドメイン (Authorized domains)」に`perusonao.github.io`を追加します
+3. Cloudflare Pagesで公開している場合は、「Authentication」→「Settings」タブの
+   「承認済みドメイン (Authorized domains)」に`nine.sonaogames.com`を追加します
    (`localhost`は開発用として最初から登録されています)。
 4. 管理画面(タイトル画面の「外部テストβ」バッジ長押し、または`#/admin`)を開き、
    「Googleでログイン」でご自身のGoogleアカウントにログインします。この時点では
