@@ -5,7 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 class DownloadCenterScreen extends StatelessWidget {
   const DownloadCenterScreen({super.key});
 
-  static const _base = 'https://perusonao.github.io/nine-verdicts/downloads/';
+  static const _base = 'https://nine.sonaogames.com/downloads/';
 
   Future<void> _open(BuildContext context, String fileName) async {
     final opened = await launchUrl(

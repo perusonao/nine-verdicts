@@ -9,7 +9,7 @@ abstract final class NineJudgesConfig {
   static const String testCohort = 'external_test_1_2';
 
   /// Git commit hash for this build, when the build pipeline provides one
-  /// via `--dart-define=BUILD_COMMIT_HASH=...` (see deploy-pages.yml). Null
+  /// via `--dart-define=BUILD_COMMIT_HASH=...`. Null
   /// for local/dev builds that don't pass it — intentionally optional.
   static const String _rawBuildCommitHash = String.fromEnvironment(
     'BUILD_COMMIT_HASH',

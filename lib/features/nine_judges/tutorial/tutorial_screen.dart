@@ -166,7 +166,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
       actionIcon: Icons.gavel,
     ),
     _TutorialStep(
-      remember: 'ボーナス得点を獲得すると一気に逆転できます。',
+      remember: '確定のたびに審判ボーナス1〜9点が入ります。最初の確定が7点なら一気に7点差です。',
       doNow: 'そのまま「次へ」で進みましょう。',
     ),
     _TutorialStep(

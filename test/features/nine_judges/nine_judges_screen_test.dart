@@ -81,14 +81,15 @@ void main() {
       ),
     );
     // At bonusIndex 0 the first bonus is public to both factions, so the
-    // right-hand "N POINT" panel already shows its real value — capture it
+    // right-hand "次の確定 ＝ N点" panel already shows its real value — capture it
     // before spending it, so we can confirm the exact same value re-appears
     // in the strip afterward (not just *a* number, but *this* number).
     final pointText = tester
-        .widgetList<Text>(find.textContaining('POINT'))
-        .map((widget) => widget.data!)
-        .firstWhere((data) => RegExp(r'^[1-9] POINT$').hasMatch(data));
-    final firstBonusValue = int.parse(pointText.split(' ').first);
+        .widget<Text>(find.byKey(const Key('bonus-next-label')))
+        .data!;
+    final firstBonusValue = int.parse(
+      RegExp(r'[1-9]').firstMatch(pointText)![0]!,
+    );
 
     // Force a confirmation via JUDGE so exactly one bonus moves from
     // "current" to "used".
@@ -244,8 +245,8 @@ void main() {
     await tester.tap(find.byKey(const Key('action-specialVerdict')));
     await tester.pump();
     expect(find.byKey(const Key('judge-target-legend')), findsOneWidget);
-    expect(find.text('審議中：使用できる'), findsOneWidget);
-    expect(find.text('それ以外：使用できない'), findsOneWidget);
+    expect(find.text('JUDGE：審議中は使用できる'), findsOneWidget);
+    expect(find.text('JUDGE：それ以外は使用できない'), findsOneWidget);
   });
 
   testWidgets('JUDGEを初めて選択するとヒントバナーが表示される', (tester) async {
@@ -259,7 +260,28 @@ void main() {
     await tester.tap(find.byKey(const Key('action-specialVerdict')));
     await tester.pump();
     expect(find.byKey(const Key('judge-hint-banner')), findsOneWidget);
-    expect(find.textContaining('まずは「審議中」の人を選びましょう'), findsOneWidget);
+    expect(find.textContaining('JUDGEは「審議中」の人だけに使えます'), findsOneWidget);
+  });
+
+  testWidgets('JUDGEの選択を解除・切り替えるとヒントバナーが消える', (tester) async {
+    for (final leave in const [Key('cancel-action'), Key('action-life')]) {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: const NineJudgesGameScreen(
+            initialSettings: NineJudgesGameSettings(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('action-specialVerdict')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('judge-hint-banner')), findsOneWidget);
+      await tester.tap(find.byKey(leave));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('judge-hint-banner')), findsNothing);
+    }
   });
 
   testWidgets('JUDGEヒントバナーは既定回数まで表示すると出なくなる', (tester) async {
@@ -616,7 +638,7 @@ void main() {
     expect(find.byKey(const Key('verdict-chip-2-life')), findsOneWidget);
   });
 
-  testWidgets('確定していないボーナスは?POINTとして表示され数値が漏れない', (tester) async {
+  testWidgets('確定していないボーナスは?点として表示され数値が漏れない', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: NineJudgesGameScreen(initialSettings: NineJudgesGameSettings()),
@@ -632,15 +654,15 @@ void main() {
     await tester.pump();
     // The confirmation overlay sits on top, but the board underneath (with
     // its now-hidden bonus panel) remains in the tree. Match the bonus
-    // panel's exact "N POINT" text node specifically, so the (legitimately
+    // panel's exact "次の確定 ＝ N点" text node specifically, so the (legitimately
     // revealed) already-awarded bonus inside the overlay's reveal message
     // doesn't produce a false positive.
-    expect(find.textContaining('? POINT'), findsOneWidget);
+    expect(find.text('次の確定 ＝ ?点'), findsOneWidget);
     final leakedBonus = find.byWidgetPredicate(
       (widget) =>
           widget is Text &&
           widget.data != null &&
-          RegExp(r'^[1-9] POINT$').hasMatch(widget.data!),
+          RegExp(r'^次の確定 ＝ [1-9]点$').hasMatch(widget.data!),
     );
     expect(leakedBonus, findsNothing);
   });
@@ -816,7 +838,7 @@ void main() {
       ),
     );
     String bonusPointText() =>
-        tester.widgetList<Text>(find.textContaining('POINT')).first.data!;
+        tester.widget<Text>(find.byKey(const Key('bonus-next-label'))).data!;
     final bonusBefore = bonusPointText();
     final ownerBefore = tester
         .widget<Text>(find.byKey(const Key('turn-owner-label')))
@@ -956,5 +978,108 @@ void main() {
     expect(eyeIcon.width, lessThanOrEqualTo(28));
     expect(eyeIcon.height, lessThanOrEqualTo(28));
     expect(tester.takeException(), isNull);
+  });
+
+  Future<void> pumpHotseat(WidgetTester tester) => tester.pumpWidget(
+    const MaterialApp(
+      home: NineJudgesGameScreen(initialSettings: NineJudgesGameSettings()),
+    ),
+  );
+
+  Future<void> act(WidgetTester tester, String action, int slot) async {
+    await tester.tap(find.byKey(Key('action-$action')));
+    await tester.pump();
+    await tester.tap(find.byType(PersonCardWidget).at(slot));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> handoff(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('handoff-ready')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('通常のLIFEは確認なし、確定する重ねは確認してキャンセルできる', (tester) async {
+    await pumpHotseat(tester);
+    await act(tester, 'life', 0);
+    expect(find.byKey(const Key('verdict-confirm-dialog')), findsNothing);
+    await handoff(tester);
+    await act(tester, 'life', 0);
+    expect(find.byKey(const Key('verdict-confirm-dialog')), findsOneWidget);
+    expect(find.textContaining('生存確定'), findsOneWidget);
+    expect(find.textContaining('この確定で審判ボーナス'), findsOneWidget);
+    await tester.tap(find.text('キャンセル'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('confirmation-reveal')), findsNothing);
+    expect(find.textContaining('TURN 2'), findsOneWidget);
+    await tester.tap(find.byType(PersonCardWidget).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-verdict')));
+    await tester.pump();
+    expect(find.byKey(const Key('confirmation-reveal')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirmation-reveal')));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('SPECIALは確認ダイアログを出し、キャンセルすると消費しない', (tester) async {
+    await pumpHotseat(tester);
+    await act(tester, 'death', 0);
+    expect(find.textContaining('SPECIALは1回限定です。'), findsOneWidget);
+    expect(find.textContaining('対象: A1'), findsOneWidget);
+    await tester.tap(find.text('キャンセル'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('special-badge-death')), findsOneWidget);
+    expect(find.textContaining('TURN 1'), findsOneWidget);
+    expect(find.text('使用済み'), findsNothing);
+  });
+
+  testWidgets('CPU戦のCPUの番もパネルは人間側の残り回数・SPECIALを表示する', (tester) async {
+    final controller = NineJudgesController(
+      seed: 5,
+      settings: const NineJudgesGameSettings(
+        mode: GameMode.cpu,
+        factionSelection: FactionSelection.savior,
+        firstPlayerSelection: FirstPlayerSelection.cpu,
+      ),
+    );
+    controller.specialVerdictUsed[Faction.executor] = true;
+    controller.reverseActionUsed[Faction.executor] = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ActionPanel(controller: controller)),
+      ),
+    );
+    expect(controller.isCpuTurn, isTrue);
+    expect(find.byKey(const Key('cpu-turn-panel-label')), findsOneWidget);
+    expect(find.byKey(const Key('special-badge-death')), findsOneWidget);
+    expect(find.byKey(const Key('special-badge-life')), findsNothing);
+    expect(find.text('使用済み'), findsNothing);
+  });
+
+  testWidgets('直前の手が常時表示され、次の手で置き換わる', (tester) async {
+    await pumpHotseat(tester);
+    String line() =>
+        tester.widget<Text>(find.byKey(const Key('last-action-line'))).data!;
+    expect(line(), isEmpty);
+    await act(tester, 'life', 0);
+    await handoff(tester);
+    expect(line(), '直前：救済者がA1にLIFE → 生');
+    await act(tester, 'death', 1);
+    await handoff(tester);
+    expect(line(), '直前：執行者がB1にDEATH → 死');
+    await tester.pump(const Duration(seconds: 5));
+    expect(line(), '直前：執行者がB1にDEATH → 死');
+  });
+
+  test('直前の手は相手のEYE結果を漏らさない', () {
+    final controller = NineJudgesController(
+      seed: 6,
+      settings: const NineJudgesGameSettings(
+        mode: GameMode.cpu,
+        factionSelection: FactionSelection.savior,
+        firstPlayerSelection: FirstPlayerSelection.cpu,
+      ),
+    );
+    expect(controller.performTutorialAction(ActionType.eye, 4), isTrue);
+    expect(controller.lastActionLine(controller.humanFaction), '直前：CPUがB2にEYE');
   });
 }

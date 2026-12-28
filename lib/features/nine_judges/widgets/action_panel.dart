@@ -11,13 +11,15 @@ class ActionPanel extends StatelessWidget {
 
   final NineJudgesController controller;
 
-  ActionType get _reverseAction => controller.currentPlayer == Faction.savior
+  // uiViewer is the human in a CPU game (so the counts don't flip to the
+  // CPU's during its turn) and the current player in hotseat.
+  ActionType get _reverseAction => controller.uiViewer == Faction.savior
       ? ActionType.death
       : ActionType.life;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final panel = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (controller.phase == TurnPhase.selectingActionTarget) ...[
@@ -89,6 +91,30 @@ class ActionPanel extends StatelessWidget {
         ),
       ],
     );
+    final cpuTurn = controller.isCpuTurn;
+    // Overlaid rather than added as a row, so the panel keeps its height.
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Opacity(opacity: cpuTurn ? .45 : 1, child: panel),
+        if (cpuTurn)
+          IgnorePointer(
+            child: Container(
+              key: const Key('cpu-turn-panel-label'),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xF0100F14),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFFD6B25E)),
+              ),
+              child: const Text(
+                'CPUの番です',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 }
 
@@ -109,7 +135,7 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final faction = controller.currentPlayer;
+    final faction = controller.uiViewer;
     final enabled =
         controller.canSelectAction(action) ||
         controller.canSwitchAction(action);
@@ -339,13 +365,13 @@ class _JudgeTargetLegend extends StatelessWidget {
         _LegendChip(
           color: Color(0xFFFFD76A),
           icon: Icons.check_circle,
-          label: '審議中：使用できる',
+          label: 'JUDGE：審議中は使用できる',
         ),
         SizedBox(width: 10),
         _LegendChip(
           color: Color(0xFF8A8272),
           icon: Icons.block,
-          label: 'それ以外：使用できない',
+          label: 'JUDGE：それ以外は使用できない',
         ),
       ],
     ),

@@ -4,6 +4,7 @@ import 'package:dead_or_alive/app/theme.dart';
 import 'package:dead_or_alive/features/nine_judges/characters/character_intro_overlay.dart';
 import 'package:dead_or_alive/features/nine_judges/characters/special_verdict_overlay.dart';
 import 'package:dead_or_alive/features/nine_judges/game/game_controller.dart';
+import 'package:dead_or_alive/features/nine_judges/game/game_rules.dart';
 import 'package:dead_or_alive/features/nine_judges/logging/game_log_repository.dart';
 import 'package:dead_or_alive/features/nine_judges/models/judge_models.dart';
 import 'package:dead_or_alive/features/nine_judges/screens/handoff_screen.dart';
@@ -275,6 +276,10 @@ class _GameBoardState extends State<_GameBoard> {
   int _judgeHintShownCount = ExternalTestProfile.judgeHintMaxShowCount;
   ActionType? _lastSelectedActionSeen;
 
+  /// Non-null while the JUDGE hint is up. Kept as the messenger itself so
+  /// [dispose] can still remove the banner when the board goes away.
+  ScaffoldMessengerState? _judgeHintMessenger;
+
   @override
   void initState() {
     super.initState();
@@ -291,6 +296,12 @@ class _GameBoardState extends State<_GameBoard> {
   @override
   void dispose() {
     controller.removeListener(_maybeShowJudgeHint);
+    if (_judgeHintMessenger case final messenger?) {
+      // The tree is locked during dispose, so remove the banner afterwards.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (messenger.mounted) messenger.clearMaterialBanners();
+      });
+    }
     super.dispose();
   }
 
@@ -305,20 +316,30 @@ class _GameBoardState extends State<_GameBoard> {
         action == ActionType.specialVerdict &&
         _lastSelectedActionSeen != ActionType.specialVerdict;
     _lastSelectedActionSeen = action;
+    if (action != ActionType.specialVerdict) {
+      _judgeHintMessenger?.clearMaterialBanners();
+      _judgeHintMessenger = null;
+    }
     if (!justSelectedJudge ||
         _judgeHintShownCount >= ExternalTestProfile.judgeHintMaxShowCount) {
       return;
     }
     setState(() => _judgeHintShownCount++);
     unawaited(ExternalTestProfile.recordJudgeHintShown());
-    ScaffoldMessenger.of(context)
+    final messenger = ScaffoldMessenger.of(context);
+    _judgeHintMessenger = messenger;
+    messenger
       ..clearMaterialBanners()
       ..showMaterialBanner(
         MaterialBanner(
           key: const Key('judge-hint-banner'),
+          // A raised banner floats over the header instead of pushing the
+          // board down, which would overflow the cards on small phones.
+          elevation: 6,
           backgroundColor: const Color(0xFF302714),
           content: const Text(
-            'ヒント\nまずは「審議中」の人を選びましょう。',
+            'ヒント\nJUDGEは「審議中」の人だけに使えます。'
+            'LIFE／DEATHは生・死の人にも重ねられます。',
             style: TextStyle(color: Colors.white),
           ),
           actions: [
@@ -395,7 +416,7 @@ class _GameBoardState extends State<_GameBoard> {
                       onRecent: () =>
                           _showHistory(context, controller.uiViewer),
                     ),
-                    const SizedBox(height: GameMetrics.gap),
+                    _LastActionLine(controller: controller),
                     Expanded(
                       child: Stack(
                         alignment: Alignment.center,
@@ -444,10 +465,7 @@ class _GameBoardState extends State<_GameBoard> {
       return;
     }
     if (controller.selectedAction != ActionType.specialVerdict) {
-      final action = controller.selectedAction!;
-      final wasLegal = controller.canTarget(index);
-      controller.selectSlot(index);
-      if (wasLegal) _triggerCardEffect(index, action);
+      await _handleVerdictTap(context, index);
       return;
     }
     // A tap on an illegal JUDGE target now reaches here too (see
@@ -457,7 +475,10 @@ class _GameBoardState extends State<_GameBoard> {
     // 生死ついてないとこしか打てないのを理解してから、ゲームが分かりました").
     if (controller.judgeTargetRejectionReason(index) case final reason?) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(key: const Key('judge-target-rejected-snackbar'), content: Text(reason)),
+        SnackBar(
+          key: const Key('judge-target-rejected-snackbar'),
+          content: Text(reason),
+        ),
       );
       return;
     }
@@ -478,7 +499,8 @@ class _GameBoardState extends State<_GameBoard> {
         content: Text(
           '対象: ${controller.positionLabel(index)}\n'
           '正体: ${known ? person.attribute.label : '正体不明'}\n'
-          '結果: ${actor.label} → $resultState',
+          '結果: ${actor.label} → $resultState\n'
+          '${_bonusNotice(index, NineJudgesRules.applySpecialVerdict(person: person, actor: actor))}',
           textAlign: TextAlign.center,
         ),
         actions: [
@@ -498,6 +520,74 @@ class _GameBoardState extends State<_GameBoard> {
     if (confirmed == true && controller.canTarget(index)) {
       controller.selectSlot(index);
     }
+  }
+
+  /// LIFE/DEATH resolve immediately, except for the two moves a player can't
+  /// take back without noticing: spending the one-time SPECIAL, and a move
+  /// that confirms the person (and so hands out a bonus).
+  Future<void> _handleVerdictTap(BuildContext context, int index) async {
+    final action = controller.selectedAction;
+    if (action == null || !controller.canTarget(index)) return;
+    final actor = controller.currentPlayer;
+    final special = controller.isReverseAction(action, actor);
+    // Preview through the production rules so this can't drift from them.
+    final after = action == ActionType.eye
+        ? controller.board[index].person
+        : NineJudgesRules.applyVerdictAction(
+            person: controller.board[index].person,
+            action: action,
+            actor: actor,
+          );
+    if (action != ActionType.eye && (special || after.isConfirmed)) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          key: const Key('verdict-confirm-dialog'),
+          title: Text(
+            special ? 'SPECIAL ${action.label}を使いますか？' : '判定を確定させますか？',
+          ),
+          content: Text(
+            [
+              if (special) 'SPECIALは1回限定です。',
+              '対象: ${controller.positionLabel(index)}',
+              if (after.isConfirmed) ...[
+                '結果: ${after.isAlive ? '生存確定' : '死亡確定'}',
+                _bonusNotice(index, after),
+              ],
+            ].join('\n'),
+            textAlign: TextAlign.center,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('キャンセル'),
+            ),
+            FilledButton(
+              key: const Key('confirm-verdict'),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(action.label),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !controller.canTarget(index)) return;
+    }
+    controller.selectSlot(index);
+    _triggerCardEffect(index, action);
+  }
+
+  /// The bonus line for a confirmation preview. Only states the points and
+  /// the receiving side when the current viewer is allowed to know them.
+  String _bonusNotice(int index, PersonCard after) {
+    final viewer = controller.uiViewer;
+    final bonus = controller.visibleBonusFor(viewer);
+    final line = bonus != null
+        ? 'この確定で審判ボーナス$bonus点が入ります'
+        : 'この確定で審判ボーナスが入ります（点数は非公開）';
+    final person = controller.board[index].person;
+    if (!controller.knowsAttribute(person, viewer)) return line;
+    final scorer = NineJudgesRules.scoringFaction(after);
+    return '$line\n得点: ${controller.roleLabel(scorer)}';
   }
 
   /// rulesVersion 1.2 only: EYE is capped at 2 uses per player, so a short
@@ -1079,10 +1169,7 @@ class _BonusBarState extends State<_BonusBar> {
                   : null,
               child: Container(
                 key: const Key('current-bonus'),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xF01A1712), Color(0xF00C0B10)],
@@ -1105,9 +1192,7 @@ class _BonusBarState extends State<_BonusBar> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text(
-                                _sortByValue
-                                    ? '裁定ボーナス山札（数値順）'
-                                    : '裁定ボーナス山札（採用順・両者に公開）',
+                                _sortByValue ? '審判ボーナス（数値順）' : '審判ボーナス（確定順）',
                                 textAlign: TextAlign.center,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -1180,15 +1265,28 @@ class _BonusBarState extends State<_BonusBar> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  '${bonus ?? '?'} POINT',
+                                  '次の確定 ＝ ${bonus ?? '?'}点',
+                                  key: const Key('bonus-next-label'),
                                   textAlign: TextAlign.center,
                                   maxLines: 1,
                                   style: const TextStyle(
                                     color: Color(0xFFFFDF79),
-                                    fontSize: 18,
+                                    fontSize: 16,
                                     height: 1.05,
                                     fontWeight: FontWeight.w900,
                                     fontFamilyFallback: ['serif'],
+                                  ),
+                                ),
+                                // Who receives it depends on the person's
+                                // identity and verdict, not on who confirms.
+                                const Text(
+                                  '次に確定する1人分の得点',
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    color: Color(0xFFCBB682),
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 Text(
@@ -1403,6 +1501,34 @@ class _DebugDialog extends StatelessWidget {
         child: const Text('閉じる'),
       ),
     ],
+  );
+}
+
+/// Stays up until the next action, so a CPU move isn't lost when the
+/// [_CpuMessage] popup times out. Its height is reserved even when empty so
+/// the board never jumps.
+class _LastActionLine extends StatelessWidget {
+  const _LastActionLine({required this.controller});
+  final NineJudgesController controller;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 16,
+    child: Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          controller.lastActionLine(controller.uiViewer) ?? '',
+          key: const Key('last-action-line'),
+          maxLines: 1,
+          style: const TextStyle(
+            fontSize: 11,
+            color: Color(0xFFCBB682),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    ),
   );
 }
 
