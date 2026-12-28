@@ -457,7 +457,10 @@ class _GameBoardState extends State<_GameBoard> {
     // 生死ついてないとこしか打てないのを理解してから、ゲームが分かりました").
     if (controller.judgeTargetRejectionReason(index) case final reason?) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(key: const Key('judge-target-rejected-snackbar'), content: Text(reason)),
+        SnackBar(
+          key: const Key('judge-target-rejected-snackbar'),
+          content: Text(reason),
+        ),
       );
       return;
     }
@@ -1079,10 +1082,7 @@ class _BonusBarState extends State<_BonusBar> {
                   : null,
               child: Container(
                 key: const Key('current-bonus'),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xF01A1712), Color(0xF00C0B10)],
@@ -1105,9 +1105,7 @@ class _BonusBarState extends State<_BonusBar> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text(
-                                _sortByValue
-                                    ? '裁定ボーナス山札（数値順）'
-                                    : '裁定ボーナス山札（採用順・両者に公開）',
+                                _sortByValue ? '審判ボーナス（数値順）' : '審判ボーナス（確定順）',
                                 textAlign: TextAlign.center,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -1180,15 +1178,28 @@ class _BonusBarState extends State<_BonusBar> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  '${bonus ?? '?'} POINT',
+                                  '次の確定 ＝ ${bonus ?? '?'}点',
+                                  key: const Key('bonus-next-label'),
                                   textAlign: TextAlign.center,
                                   maxLines: 1,
                                   style: const TextStyle(
                                     color: Color(0xFFFFDF79),
-                                    fontSize: 18,
+                                    fontSize: 16,
                                     height: 1.05,
                                     fontWeight: FontWeight.w900,
                                     fontFamilyFallback: ['serif'],
+                                  ),
+                                ),
+                                // Who receives it depends on the person's
+                                // identity and verdict, not on who confirms.
+                                const Text(
+                                  '次に確定する1人分の得点',
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    color: Color(0xFFCBB682),
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 Text(

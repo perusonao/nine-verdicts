@@ -81,14 +81,15 @@ void main() {
       ),
     );
     // At bonusIndex 0 the first bonus is public to both factions, so the
-    // right-hand "N POINT" panel already shows its real value — capture it
+    // right-hand "次の確定 ＝ N点" panel already shows its real value — capture it
     // before spending it, so we can confirm the exact same value re-appears
     // in the strip afterward (not just *a* number, but *this* number).
     final pointText = tester
-        .widgetList<Text>(find.textContaining('POINT'))
-        .map((widget) => widget.data!)
-        .firstWhere((data) => RegExp(r'^[1-9] POINT$').hasMatch(data));
-    final firstBonusValue = int.parse(pointText.split(' ').first);
+        .widget<Text>(find.byKey(const Key('bonus-next-label')))
+        .data!;
+    final firstBonusValue = int.parse(
+      RegExp(r'[1-9]').firstMatch(pointText)![0]!,
+    );
 
     // Force a confirmation via JUDGE so exactly one bonus moves from
     // "current" to "used".
@@ -616,7 +617,7 @@ void main() {
     expect(find.byKey(const Key('verdict-chip-2-life')), findsOneWidget);
   });
 
-  testWidgets('確定していないボーナスは?POINTとして表示され数値が漏れない', (tester) async {
+  testWidgets('確定していないボーナスは?点として表示され数値が漏れない', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: NineJudgesGameScreen(initialSettings: NineJudgesGameSettings()),
@@ -632,15 +633,15 @@ void main() {
     await tester.pump();
     // The confirmation overlay sits on top, but the board underneath (with
     // its now-hidden bonus panel) remains in the tree. Match the bonus
-    // panel's exact "N POINT" text node specifically, so the (legitimately
+    // panel's exact "次の確定 ＝ N点" text node specifically, so the (legitimately
     // revealed) already-awarded bonus inside the overlay's reveal message
     // doesn't produce a false positive.
-    expect(find.textContaining('? POINT'), findsOneWidget);
+    expect(find.text('次の確定 ＝ ?点'), findsOneWidget);
     final leakedBonus = find.byWidgetPredicate(
       (widget) =>
           widget is Text &&
           widget.data != null &&
-          RegExp(r'^[1-9] POINT$').hasMatch(widget.data!),
+          RegExp(r'^次の確定 ＝ [1-9]点$').hasMatch(widget.data!),
     );
     expect(leakedBonus, findsNothing);
   });
@@ -815,8 +816,9 @@ void main() {
         home: NineJudgesGameScreen(initialSettings: NineJudgesGameSettings()),
       ),
     );
-    String bonusPointText() =>
-        tester.widgetList<Text>(find.textContaining('POINT')).first.data!;
+    String bonusPointText() => tester
+        .widget<Text>(find.byKey(const Key('bonus-next-label')))
+        .data!;
     final bonusBefore = bonusPointText();
     final ownerBefore = tester
         .widget<Text>(find.byKey(const Key('turn-owner-label')))
