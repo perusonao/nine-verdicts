@@ -1054,4 +1054,32 @@ void main() {
     expect(find.byKey(const Key('special-badge-life')), findsNothing);
     expect(find.text('使用済み'), findsNothing);
   });
+
+  testWidgets('直前の手が常時表示され、次の手で置き換わる', (tester) async {
+    await pumpHotseat(tester);
+    String line() =>
+        tester.widget<Text>(find.byKey(const Key('last-action-line'))).data!;
+    expect(line(), isEmpty);
+    await act(tester, 'life', 0);
+    await handoff(tester);
+    expect(line(), '直前：救済者がA1にLIFE → 生');
+    await act(tester, 'death', 1);
+    await handoff(tester);
+    expect(line(), '直前：執行者がB1にDEATH → 死');
+    await tester.pump(const Duration(seconds: 5));
+    expect(line(), '直前：執行者がB1にDEATH → 死');
+  });
+
+  test('直前の手は相手のEYE結果を漏らさない', () {
+    final controller = NineJudgesController(
+      seed: 6,
+      settings: const NineJudgesGameSettings(
+        mode: GameMode.cpu,
+        factionSelection: FactionSelection.savior,
+        firstPlayerSelection: FirstPlayerSelection.cpu,
+      ),
+    );
+    expect(controller.performTutorialAction(ActionType.eye, 4), isTrue);
+    expect(controller.lastActionLine(controller.humanFaction), '直前：CPUがB2にEYE');
+  });
 }

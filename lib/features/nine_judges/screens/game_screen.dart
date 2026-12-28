@@ -416,7 +416,7 @@ class _GameBoardState extends State<_GameBoard> {
                       onRecent: () =>
                           _showHistory(context, controller.uiViewer),
                     ),
-                    const SizedBox(height: GameMetrics.gap),
+                    _LastActionLine(controller: controller),
                     Expanded(
                       child: Stack(
                         alignment: Alignment.center,
@@ -1501,6 +1501,34 @@ class _DebugDialog extends StatelessWidget {
         child: const Text('閉じる'),
       ),
     ],
+  );
+}
+
+/// Stays up until the next action, so a CPU move isn't lost when the
+/// [_CpuMessage] popup times out. Its height is reserved even when empty so
+/// the board never jumps.
+class _LastActionLine extends StatelessWidget {
+  const _LastActionLine({required this.controller});
+  final NineJudgesController controller;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 16,
+    child: Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          controller.lastActionLine(controller.uiViewer) ?? '',
+          key: const Key('last-action-line'),
+          maxLines: 1,
+          style: const TextStyle(
+            fontSize: 11,
+            color: Color(0xFFCBB682),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    ),
   );
 }
 

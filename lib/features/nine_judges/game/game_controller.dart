@@ -426,6 +426,26 @@ class NineJudgesController extends ChangeNotifier {
   String? lastPublicAction(Faction viewer) =>
       logs.isEmpty ? null : publicLogText(logs.last, viewer);
 
+  /// [lastPublicAction] condensed to one line for the always-visible strip,
+  /// with the same rule: an EYE result only shows to the player who used it.
+  String? lastActionLine(Faction viewer) {
+    if (logs.isEmpty) return null;
+    final log = logs.last;
+    final head =
+        '直前：${actorLabel(log.player)}が${positionLabel(log.targetIndex)}に'
+        '${log.action.label}';
+    if (log.action == ActionType.eye) {
+      return log.player == viewer
+          ? '$head（${board[log.targetIndex].person.attribute.label}を確認）'
+          : head;
+    }
+    if (log.confirmedState != null) {
+      return '$head → ${log.confirmedState!.label}'
+          '（${actorLabel(log.scoringFaction!)} +${log.verdictBonus}）';
+    }
+    return '$head → ${log.message.split('→').last.trim()}';
+  }
+
   bool canSelectAction(ActionType action) =>
       humanInputEnabled &&
       phase == TurnPhase.selectingAction &&
@@ -999,7 +1019,8 @@ class NineJudgesController extends ChangeNotifier {
       ],
       legalTargets: {
         for (final action in ActionType.values)
-          if (_legalTargets(action, f).isNotEmpty) action: _legalTargets(action, f),
+          if (_legalTargets(action, f).isNotEmpty)
+            action: _legalTargets(action, f),
       },
       currentBonus: visibleBonusFor(f),
       specialVerdictAvailable: specialVerdictAvailable(f),
